@@ -20,6 +20,7 @@ export interface SafeUser {
 
 export interface RefreshSessionRecord {
   id: number;
+  session_id: string;
   user_id: number;
   token_hash: string;
   expires_at: Date;
@@ -30,6 +31,7 @@ export interface AccessTokenPayload {
   sub: number;
   email: string;
   role: UserRole;
+  sid: string;
 }
 
 export interface RefreshTokenPayload {

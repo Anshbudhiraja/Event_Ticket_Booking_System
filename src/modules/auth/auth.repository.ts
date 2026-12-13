@@ -65,6 +65,7 @@ export const authRepository = {
   },
 
   async replaceUserRefreshSession(input: {
+    sessionId: string;
     userId: number;
     tokenHash: string;
     expiresAt: Date;
@@ -72,10 +73,21 @@ export const authRepository = {
     await query<ResultSetHeader>(`DELETE FROM refresh_sessions WHERE user_id = ?`, [input.userId]);
 
     await query<ResultSetHeader>(
-      `INSERT INTO refresh_sessions (user_id, token_hash, expires_at)
-       VALUES (?, ?, ?)`,
-      [input.userId, input.tokenHash, input.expiresAt],
+      `INSERT INTO refresh_sessions (session_id, user_id, token_hash, expires_at)
+       VALUES (?, ?, ?, ?)`,
+      [input.sessionId, input.userId, input.tokenHash, input.expiresAt],
     );
+  },
+
+  async findActiveRefreshSessionBySessionId(sessionId: string, userId: number): Promise<RefreshSessionRecord | null> {
+    const [rows] = await query<RefreshSessionRow[]>(
+      `SELECT id, session_id, user_id, token_hash, expires_at, created_at
+       FROM refresh_sessions
+       WHERE session_id = ? AND user_id = ? AND expires_at > NOW()
+       LIMIT 1`,
+      [sessionId, userId],
+    );
+    return rows[0] ?? null;
   },
 
   async findRefreshSessionByHash(tokenHash: string): Promise<RefreshSessionRecord | null> {

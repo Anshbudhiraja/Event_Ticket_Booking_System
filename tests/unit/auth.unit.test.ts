@@ -1,11 +1,17 @@
 import '../setup/test-env.js';
 import type { NextFunction, Request, Response } from 'express';
 import jwt from 'jsonwebtoken';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import testEnv from '../setup/test-env.js';
 import { authenticate, authorize } from '../../src/middleware/auth.middleware.js';
 import { validate } from '../../src/middleware/validate.middleware.js';
-import { loginRouteSchema, meRouteSchema, refreshRouteSchema, registerRouteSchema } from '../../src/modules/auth/auth.schema.js';
+import { authRepository } from '../../src/modules/auth/auth.repository.js';
+import {
+  loginRouteSchema,
+  meRouteSchema,
+  refreshRouteSchema,
+  registerRouteSchema,
+} from '../../src/modules/auth/auth.schema.js';
 import { AppError } from '../../src/shared/errors/app-error.js';
 
 function createMockRes() {
@@ -19,6 +25,10 @@ function createMockRes() {
 }
 
 describe('Auth Module Unit Tests', () => {
+  beforeEach(() => {
+    vi.restoreAllMocks();
+  });
+
   describe('Zod Schemas & validate() Middleware', () => {
     it('normalizes email, trims fields, and passes valid register payload', async () => {
       const middleware = validate(registerRouteSchema);
@@ -132,21 +142,31 @@ describe('Auth Module Unit Tests', () => {
   });
 
   describe('authenticate & authorize Middleware', () => {
-    it('rejects missing Authorization header with 401', () => {
+    it('rejects missing Authorization header with 401', async () => {
       const req = { headers: {} } as unknown as Request;
       const res = createMockRes();
       const next = vi.fn() as unknown as NextFunction;
 
-      authenticate(req, res, next);
+      await authenticate(req, res, next);
 
       const err = (next as unknown as { mock: { calls: unknown[][] } }).mock.calls[0][0];
       expect(err).toBeInstanceOf(AppError);
       expect((err as AppError).statusCode).toBe(401);
     });
 
-    it('attaches decoded user for valid access token and enforces role checks', () => {
+    it('attaches decoded user for valid active session and enforces role checks', async () => {
+      const sessionId = '550e8400-e29b-41d4-a716-446655440000';
+      vi.spyOn(authRepository, 'findActiveRefreshSessionBySessionId').mockResolvedValueOnce({
+        id: 1,
+        session_id: sessionId,
+        user_id: 42,
+        token_hash: 'hashed',
+        expires_at: new Date(Date.now() + 60 * 60 * 1000),
+        created_at: new Date(),
+      });
+
       const token = jwt.sign(
-        { sub: 42, email: 'admin@example.com', role: 'ADMIN' },
+        { sub: 42, email: 'admin@example.com', role: 'ADMIN', sid: sessionId },
         testEnv.JWT_ACCESS_SECRET,
         { expiresIn: '15m' },
       );
@@ -157,12 +177,13 @@ describe('Auth Module Unit Tests', () => {
       const res = createMockRes();
       const nextAuth = vi.fn() as unknown as NextFunction;
 
-      authenticate(req, res, nextAuth);
+      await authenticate(req, res, nextAuth);
       expect(nextAuth).toHaveBeenCalledWith();
       expect(req.user).toEqual({
         sub: 42,
         email: 'admin@example.com',
         role: 'ADMIN',
+        sid: sessionId,
       });
 
       const nextAdmin = vi.fn() as unknown as NextFunction;
@@ -175,6 +196,32 @@ describe('Auth Module Unit Tests', () => {
         .calls[0][0];
       expect(roleErr).toBeInstanceOf(AppError);
       expect((roleErr as AppError).statusCode).toBe(403);
+    });
+
+    it('rejects token with 401 when session in refresh_sessions is revoked or missing', async () => {
+      vi.spyOn(authRepository, 'findActiveRefreshSessionBySessionId').mockResolvedValueOnce(null);
+
+      const token = jwt.sign(
+        {
+          sub: 42,
+          email: 'admin@example.com',
+          role: 'ADMIN',
+          sid: 'revoked-session-id',
+        },
+        testEnv.JWT_ACCESS_SECRET,
+        { expiresIn: '15m' },
+      );
+
+      const req = {
+        headers: { authorization: `Bearer ${token}` },
+      } as unknown as Request;
+      const res = createMockRes();
+      const next = vi.fn() as unknown as NextFunction;
+
+      await authenticate(req, res, next);
+      const err = (next as unknown as { mock: { calls: unknown[][] } }).mock.calls[0][0];
+      expect(err).toBeInstanceOf(AppError);
+      expect((err as AppError).statusCode).toBe(401);
     });
   });
 });

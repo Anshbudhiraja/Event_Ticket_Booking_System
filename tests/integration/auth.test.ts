@@ -102,6 +102,7 @@ describe('Authentication Module Integration', () => {
     });
     expect(firstLogin.status).toBe(200);
     const firstCookie = getSetCookieHeaders(firstLogin.headers['set-cookie'])[0];
+    const firstAccessToken = firstLogin.body.data.accessToken as string;
 
     const secondLogin = await request(app).post('/api/auth/login').send({
       email: 'session@example.com',
@@ -113,6 +114,11 @@ describe('Authentication Module Integration', () => {
     // Older session was replaced by latest login
     const staleRefresh = await request(app).post('/api/auth/refresh').set('Cookie', firstCookie);
     expect(staleRefresh.status).toBe(401);
+
+    const staleMe = await request(app)
+      .get('/api/auth/me')
+      .set('Authorization', `Bearer ${firstAccessToken}`);
+    expect(staleMe.status).toBe(401);
 
     // Latest session refreshes cleanly
     const freshRefresh = await request(app).post('/api/auth/refresh').set('Cookie', secondCookie);
@@ -127,7 +133,9 @@ describe('Authentication Module Integration', () => {
     const badFormat = await request(app).get('/api/auth/me').set('Authorization', 'BadHeader');
     expect(badFormat.status).toBe(400);
 
-    const invalidJwt = await request(app).get('/api/auth/me').set('Authorization', 'Bearer invalid.jwt.token');
+    const invalidJwt = await request(app)
+      .get('/api/auth/me')
+      .set('Authorization', 'Bearer invalid.jwt.token');
     expect(invalidJwt.status).toBe(401);
 
     const reg = await request(app).post('/api/auth/register').send({
@@ -143,18 +151,24 @@ describe('Authentication Module Integration', () => {
     expect(ok.body.data.user.email).toBe('me@example.com');
   });
 
-  it('logs out, clears cookie, and revokes refresh session', async () => {
+  it('logs out, clears cookie, and revokes both refresh session and access token', async () => {
     const reg = await request(app).post('/api/auth/register').send({
       name: 'Logout User',
       email: 'logout@example.com',
       password: 'Password123!',
     });
 
+    const token = reg.body.data.accessToken as string;
     const cookies = getSetCookieHeaders(reg.headers['set-cookie']);
     const logoutRes = await request(app).post('/api/auth/logout').set('Cookie', cookies);
     expect(logoutRes.status).toBe(200);
 
     const refreshAfterLogout = await request(app).post('/api/auth/refresh').set('Cookie', cookies);
     expect(refreshAfterLogout.status).toBe(401);
+
+    const meAfterLogout = await request(app)
+      .get('/api/auth/me')
+      .set('Authorization', `Bearer ${token}`);
+    expect(meAfterLogout.status).toBe(401);
   });
 });

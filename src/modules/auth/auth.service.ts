@@ -42,11 +42,12 @@ function parseDurationToMs(duration: string, fallbackMs: number): number {
   }
 }
 
-function signAccessToken(user: SafeUser): string {
+function signAccessToken(user: SafeUser, sessionId: string): string {
   const payload: AccessTokenPayload = {
     sub: user.id,
     email: user.email,
     role: user.role,
+    sid: sessionId,
   };
 
   const options: SignOptions = {
@@ -96,10 +97,12 @@ export const authService = {
       role: 'USER',
     });
 
-    const accessToken = signAccessToken(user);
+    const sessionId = crypto.randomUUID();
+    const accessToken = signAccessToken(user, sessionId);
     const refresh = signRefreshToken(user.id);
 
     await authRepository.replaceUserRefreshSession({
+      sessionId,
       userId: user.id,
       tokenHash: refresh.tokenHash,
       expiresAt: refresh.expiresAt,
@@ -137,10 +140,12 @@ export const authService = {
       created_at: userRecord.created_at,
     };
 
-    const accessToken = signAccessToken(safeUser);
+    const sessionId = crypto.randomUUID();
+    const accessToken = signAccessToken(safeUser, sessionId);
     const refresh = signRefreshToken(safeUser.id);
 
     await authRepository.replaceUserRefreshSession({
+      sessionId,
       userId: safeUser.id,
       tokenHash: refresh.tokenHash,
       expiresAt: refresh.expiresAt,
@@ -208,10 +213,12 @@ export const authService = {
       throw new AppError(401, 'User account no longer exists.');
     }
 
-    const nextAccessToken = signAccessToken(user);
-    const nextRefresh = signRefreshToken(user.id);
+     const sessionId = crypto.randomUUID();
+     const nextAccessToken = signAccessToken(user, sessionId);
+     const nextRefresh = signRefreshToken(user.id);
 
     await authRepository.replaceUserRefreshSession({
+      sessionId,
       userId: user.id,
       tokenHash: nextRefresh.tokenHash,
       expiresAt: nextRefresh.expiresAt,

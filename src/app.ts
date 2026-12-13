@@ -10,6 +10,7 @@ import { setupSwagger } from './config/swagger.js';
 import { getConnection } from './config/database.js';
 import authRouter from './modules/auth/auth.routes.js';
 import eventsRouter from './modules/events/events.routes.js';
+import bookingsRouter from './modules/bookings/bookings.routes.js';
 
 const app: Application = express();
 
@@ -47,6 +48,7 @@ setupSwagger(app);
 
 app.use('/api/auth', authRouter);
 app.use('/api/events', eventsRouter);
+app.use('/api/bookings', bookingsRouter);
 
 app.all(/(.*)/, (req: Request, _res: Response, next: NextFunction) => {
   next(new AppError(404, `Cannot find ${req.originalUrl} on this server!`));
