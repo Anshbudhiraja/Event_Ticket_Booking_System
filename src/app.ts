@@ -14,7 +14,11 @@ import bookingsRouter from './modules/bookings/bookings.routes.js';
 
 const app: Application = express();
 
-app.use(helmet());
+const helmetMiddleware = typeof helmet === 'function' ? helmet : (helmet as unknown as { default?: typeof helmet }).default;
+if(helmetMiddleware){
+  app.use(helmet());
+}
+
 app.set('trust proxy', 1);
 
 app.use(apiLogger);
