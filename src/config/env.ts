@@ -1,5 +1,14 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import dotenv from 'dotenv';
-dotenv.config();
+
+const isTestEnv = Boolean(process.env.VITEST) || process.env.NODE_ENV === 'test';
+const envFile = process.env.DOTENV_CONFIG_PATH ?? (isTestEnv && fs.existsSync(path.resolve(process.cwd(), '.env.test')) ? '.env.test' : '.env');
+
+dotenv.config({
+  path: path.resolve(process.cwd(), envFile),
+  override: isTestEnv,
+});
 
 const getEnv = (key: string, required = false, fallback = ''): string => {
   const value = process.env[key];

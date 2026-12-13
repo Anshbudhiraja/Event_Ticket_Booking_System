@@ -88,10 +88,9 @@ const runMigrations = async (): Promise<void> => {
             await connection.query(statement);
           }
 
-          await connection.query(
-            'INSERT INTO migrations_history (migration_name) VALUES (?)',
-            [file],
-          );
+          await connection.query('INSERT INTO migrations_history (migration_name) VALUES (?)', [
+            file,
+          ]);
 
           await connection.commit();
           console.log(`✅ Completed migration: ${file}`);

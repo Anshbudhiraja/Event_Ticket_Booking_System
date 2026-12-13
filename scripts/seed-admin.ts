@@ -93,9 +93,7 @@ const verifyMigrations = async (connection: PoolConnection): Promise<void> => {
   );
 
   if ((historyCheck[0]?.table_count ?? 0) === 0) {
-    throw new Error(
-      "Missing 'migrations_history' table. Run migrations first before seeding.",
-    );
+    throw new Error("Missing 'migrations_history' table. Run migrations first before seeding.");
   }
 
   const placeholders = REQUIRED_TABLES.map(() => '?').join(', ');

@@ -16,6 +16,9 @@ const pool: Pool = mysql.createPool({
   keepAliveInitialDelay: 0,
 });
 
+console.log(`🗄️ MySQL pool initialized for database: '${env.DB_NAME}'`);
+logger.info(`MySQL pool initialized for database '${env.DB_NAME}'.`);
+
 export async function query<T extends RowDataPacket[] | ResultSetHeader>(
   sql: string,
   params?: unknown[],
@@ -33,10 +36,11 @@ export async function verifyDatabaseConnection(): Promise<void> {
   try {
     connection = await pool.getConnection();
     await connection.ping();
-    console.log('MySQL database connection verified.');
-    logger.info('MySQL database connection verified.');
+    console.log(`✅ MySQL database connection verified for database: '${env.DB_NAME}'.`);
+    logger.info(`MySQL database connection verified for database '${env.DB_NAME}'.`);
   } catch (error) {
-    logger.error('Failed to connect to MySQL database:', error);
+    console.error(`❌ Failed to connect to MySQL database '${env.DB_NAME}':`, error);
+    logger.error(`Failed to connect to MySQL database '${env.DB_NAME}':`, error);
     throw new AppError(503, 'Database connection unavailable.');
   } finally {
     connection?.release();

@@ -14,14 +14,14 @@ const logFiles = ['seed-error.log', 'seed-info.log'];
 console.log('🧹 Clearing log files...');
 
 logFiles.forEach((file) => {
-    const filePath = path.join(__dirname, '..', 'logs', file);
-    
-    if (fs.existsSync(filePath)) {
-        fs.writeFileSync(filePath, '');
-        console.log(`✅ Cleared: ${file}`);
-    } else {
-        console.log(`ℹ️ Skipped: ${file} (File does not exist yet)`);
-    }
+  const filePath = path.join(__dirname, '..', 'logs', file);
+
+  if (fs.existsSync(filePath)) {
+    fs.writeFileSync(filePath, '');
+    console.log(`✅ Cleared: ${file}`);
+  } else {
+    console.log(`ℹ️ Skipped: ${file} (File does not exist yet)`);
+  }
 });
 
 console.log('✨ Done.');

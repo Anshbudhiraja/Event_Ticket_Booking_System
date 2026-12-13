@@ -3,12 +3,28 @@ import env from '../config/env.js';
 import { AppError } from '../shared/errors/app-error.js';
 import { logger } from '../shared/logger/logger.js';
 
-export function errorHandler(
-  err: unknown,
-  _req: Request,
-  res: Response,
-  _next: NextFunction,
-) {
+function isJsonSyntaxError(err: unknown): boolean {
+  if (!(err instanceof SyntaxError)) {
+    return false;
+  }
+
+  const record = err as SyntaxError & { status?: number; statusCode?: number; type?: string };
+  return (
+    record.type === 'entity.parse.failed' ||
+    record.status === 400 ||
+    record.statusCode === 400 ||
+    'body' in record
+  );
+}
+
+export function errorHandler(err: unknown, _req: Request, res: Response, _next: NextFunction) {
+  if (isJsonSyntaxError(err)) {
+    return res.status(400).json({
+      success: false,
+      message: 'Invalid JSON payload.',
+    });
+  }
+
   if (err instanceof AppError) {
     return res.status(err.statusCode).json({
       success: false,
